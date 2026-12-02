@@ -1,0 +1,12 @@
+diff --git a/simplechat/lambda/index.py b/simplechat/lambda/index.py
+index c8cc79a..f69f901 100644
+--- a/simplechat/lambda/index.py
++++ b/simplechat/lambda/index.py
+@@ -190,6 +190,7 @@ def lambda_handler(event, context):
+ 
+         # invoke_model用のリクエストペイロード
+         request_payload = {
++            "system": [{"text": "Answer in at most 150 words. Use short bullet points for lists."}],
+             "messages": bedrock_messages,
+             "inferenceConfig": {
+                 "maxTokens": 512,

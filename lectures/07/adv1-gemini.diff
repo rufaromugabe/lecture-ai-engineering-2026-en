@@ -1,0 +1,146 @@
+diff --git a/simplechat/lambda/index.py b/simplechat/lambda/index.py
+index c8cc79a..a99904a 100644
+--- a/simplechat/lambda/index.py
++++ b/simplechat/lambda/index.py
+@@ -3,6 +3,8 @@ import json
+ import os
+ import boto3
+ import re  # 正規表現モジュールをインポート
++import urllib.request
++import urllib.error
+ from datetime import datetime, timedelta, timezone
+ from botocore.config import Config
+ from botocore.exceptions import ClientError
+@@ -84,8 +86,61 @@ def invoke_bedrock(**kwargs):
+             use_shared_bedrock = True
+     return get_shared_bedrock_client().invoke_model(**kwargs)
+ 
++
++# ------------------------------------------------------------
++# Advanced 1: Gemini (generateContent). The API key lives in Secrets Manager;
++# only its ARN is in the Lambda environment. Cached per warm instance.
++# ------------------------------------------------------------
++GEMINI_SECRET_ARN = os.environ.get("GEMINI_SECRET_ARN", "")
++GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
++gemini_api_key = None
++GEMINI_MAX_OUTPUT_TOKENS = 1024
++
++
++def get_gemini_api_key():
++    global gemini_api_key
++    if gemini_api_key is None:
++        sm = boto3.client("secretsmanager", region_name=bedrock_region)
++        gemini_api_key = sm.get_secret_value(SecretId=GEMINI_SECRET_ARN)["SecretString"].strip()
++    return gemini_api_key
++
++
++def invoke_gemini(messages, inference_config):
++    # Bedrock shape -> Gemini shape: content -> parts, assistant -> model,
++    # maxTokens -> maxOutputTokens. The frontend contract stays the same.
++    contents = [{"role": "model" if m["role"] == "assistant" else "user",
++                 "parts": [{"text": m["content"]}]} for m in messages]
++    payload = {"contents": contents,
++               # Fix for the observed failure: 512 cut 5 of 8 Gemini answers (finishReason MAX_TOKENS).
++               "generationConfig": {"maxOutputTokens": GEMINI_MAX_OUTPUT_TOKENS,
++                                    "temperature": inference_config["temperature"],
++                                    "topP": inference_config["topP"]}}
++    req = urllib.request.Request(GEMINI_URL.format(model=MODEL_ID), data=json.dumps(payload).encode(),
++                                 headers={"Content-Type": "application/json",
++                                          "x-goog-api-key": get_gemini_api_key()}, method="POST")
++    try:
++        with urllib.request.urlopen(req, timeout=25) as resp:  # API Gateway gives up at 29 s
++            body = json.loads(resp.read())
++    except urllib.error.HTTPError as e:
++        detail = e.read().decode(errors="replace")[:300]
++        raise Exception(f"Gemini HTTP {e.code}: {detail}")
++    print("Gemini response:", json.dumps({"usageMetadata": body.get("usageMetadata"),
++                                          "finishReason": (body.get("candidates") or [{}])[0].get("finishReason"),
++                                          "modelVersion": body.get("modelVersion")}, ensure_ascii=False))
++    parts = ((body.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
++    text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
++    if not text:
++        raise Exception("No response content from Gemini")
++    finish = (body.get("candidates") or [{}])[0].get("finishReason")
++    if finish != "STOP":
++        # Gemini still returns 200 when it stops early, so make it visible in logs and to the user
++        print("WARNING: Gemini finishReason", finish)
++        text += "\n\n[Answer cut off at the length limit. Ask me to continue.]"
++    return text
++
+ # 1 回のリクエストで受け付ける量の上限（Bedrock の料金が増えすぎないようにする）
+ MAX_MESSAGE_CHARS = 4000     # 1 つのメッセージの文字数
++MAX_HISTORY_CHARS = 8000     # history entries: a 1024-token Gemini answer can pass 4000 chars
+ MAX_HISTORY_MESSAGES = 20    # モデルに送る会話の履歴の数（古いものから捨てる）
+ 
+ # 画面に返す HTTP ヘッダー（CORS）
+@@ -132,7 +187,7 @@ def parse_request(event):
+         if (not isinstance(msg, dict)
+                 or msg.get("role") not in ("user", "assistant")
+                 or not isinstance(msg.get("content"), str)
+-                or len(msg["content"]) > MAX_MESSAGE_CHARS):
++                or len(msg["content"]) > MAX_HISTORY_CHARS):
+             raise BadRequest("conversationHistory has an invalid message")
+ 
+     # 新しいほうから MAX_HISTORY_MESSAGES 件だけ使う。
+@@ -199,6 +254,12 @@ def lambda_handler(event, context):
+             }
+         }
+ 
++        if MODEL_ID.startswith("gemini"):
++            assistant_response = invoke_gemini(messages, request_payload["inferenceConfig"])
++            messages.append({"role": "assistant", "content": assistant_response})
++            return make_response(200, {"success": True, "response": assistant_response,
++                                       "conversationHistory": messages})
++
+         # ensure_ascii=False：日本語を \uXXXX ではなく、読める文字のままログに書く
+         print("Calling Bedrock invoke_model API with payload:", json.dumps(request_payload, ensure_ascii=False))
+ 
+diff --git a/simplechat/terraform/lambda.tf b/simplechat/terraform/lambda.tf
+index 3d4e8a9..f297c5c 100644
+--- a/simplechat/terraform/lambda.tf
++++ b/simplechat/terraform/lambda.tf
+@@ -85,6 +85,7 @@ resource "aws_lambda_function" "chat" {
+     variables = {
+       MODEL_ID                = var.model_id
+       SHARED_BEDROCK_ROLE_ARN = var.shared_bedrock_role_arn
++      GEMINI_SECRET_ARN       = data.aws_secretsmanager_secret.gemini.arn
+     }
+   }
+ 
+@@ -94,3 +95,22 @@ resource "aws_lambda_function" "chat" {
+     aws_cloudwatch_log_group.chat_lambda,
+   ]
+ }
++
++# Advanced 1: the Gemini key is created by hand with the AWS CLI/console, never by Terraform,
++# so the key never lands in state. Terraform reads only the metadata (ARN).
++data "aws_secretsmanager_secret" "gemini" {
++  name = var.gemini_secret_name
++}
++
++resource "aws_iam_role_policy" "chat_lambda_gemini_secret" {
++  name = "gemini-secret-read"
++  role = aws_iam_role.chat_lambda.id
++  policy = jsonencode({
++    Version = "2012-10-17"
++    Statement = [{
++      Effect   = "Allow"
++      Action   = "secretsmanager:GetSecretValue"
++      Resource = data.aws_secretsmanager_secret.gemini.arn
++    }]
++  })
++}
+diff --git a/simplechat/terraform/variables.tf b/simplechat/terraform/variables.tf
+index cc2eabe..a92e15a 100644
+--- a/simplechat/terraform/variables.tf
++++ b/simplechat/terraform/variables.tf
+@@ -71,3 +71,9 @@ variable "log_retention_days" {
+   type        = number
+   default     = 7
+ }
++
++variable "gemini_secret_name" {
++  description = "Secrets Manager secret holding the Gemini API key (Advanced 1)"
++  type        = string
++  default     = "simplechat/gemini-api-key"
++}
