@@ -1,0 +1,7 @@
+# The quality gate, its evaluation data and the CI workflow decide what can merge.
+# Any change to them needs a review from the owner, even if all checks pass.
+/app/gate.py             @rufaromugabe
+/tests/test_gate.py      @rufaromugabe
+/data/eval/              @rufaromugabe
+/.github/workflows/      @rufaromugabe
+/.github/CODEOWNERS      @rufaromugabe
