@@ -60,11 +60,24 @@ Checks:
 
 ### Advanced: gate in GitHub Actions
 
-- Workflow: `lectures/08/gate.yml` goes to `.github/workflows/gate.yml` on `lec08`. The Actions secret `GEMINI_API_KEY` is set on my fork (separate from my local key, not in any file).
-- Trial (same line removed as STEP 2, on `lec08-gate-test`, PR into `lec08`): PENDING. My command-line login can't push files under `.github/workflows/` (the token has no `workflow` scope), so the workflow file has to be added first. I'll fill in the run links and results here.
-- I ran the exact workflow steps locally on a clean clone (`uv sync --frozen`, `app.gate --stage 0 --no-record`, then `app.gate --no-record`):
-  - line removed: stage 0 passed (34 tests, "Changed since baseline: Instructions"), stage 1 failed 3/3 (Citation, Expected lecture and Cited pages retrieved all ✗, search fine), exit 1.
-  - after `git revert`: the first try failed lec03 (main model answered without a citation once), the retry passed 3/3, exit 0.
+- Workflow: copied `lectures/08/gate.yml` to `.github/workflows/gate.yml` on `lec08`. The Actions secret `GEMINI_API_KEY` is set on my fork (separate from my local key, not in any file).
+- Trial (same line removed as STEP 2, on `lec08-gate-test`, trial PR #10 into `lec08`, closed without merging):
+  - line removed: [failed](https://github.com/rufaromugabe/lecture-ai-engineering-2026-en/actions/runs/48029570738/job/147350783084). Stage 0 passed (34 tests, "Changed since baseline: Instructions"), stage 1 failed 3/3, exit 1.
+  - after `git revert`: [passed](https://github.com/rufaromugabe/lecture-ai-engineering-2026-en/actions/runs/48029741933/job/147351380827). 3/3 cases passed all 5 rules on the first try.
+- The gate also ran on PR #9 (lec08 → main) and [passed](https://github.com/rufaromugabe/lecture-ai-engineering-2026-en/actions/runs/48029532486/job/147350655577), 3/3.
+
+Failing log excerpt (stage 1, line removed):
+```
+[config] model gemini-3.5-flash-lite / instructions 189ff346c6ad / ...
+  lec01-5steps   Citation ✗  Search ✓  No search error ✓  Expected lecture ✗  Cited pages retrieved ✗  → fail
+  lec02-lora     Citation ✗  Search ✓  No search error ✓  Expected lecture ✗  Cited pages retrieved ✗  → fail
+  lec03-loop     Citation ✗  Search ✓  No search error ✓  Expected lecture ✗  Cited pages retrieved ✗  → fail
+[decision] 3 regression cases failed. The gate stopped this change.
+```
+
+Locally, before CI was set up, I ran the same workflow steps on a clean clone:
+- line removed: same result, stage 0 passed, stage 1 failed 3/3.
+- after `git revert`: the first try failed lec03 (main model answered without a citation once), the retry passed 3/3.
 
 Failure and recovery: the PR passes every unit test, so without the gate it would look safe. Stage 1 is what catches it, because it calls the real model and checks the answers. The revert restores `instructions_sha` 28311a20723b and the check goes green again.
 
