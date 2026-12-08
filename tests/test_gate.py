@@ -105,3 +105,42 @@ def test_primary_citation_with_a_linked_translation():
     citation = 'Lecture 2 · Japanese source p. 52 · translated PDF p.75'
     match = gate.CITATION.search(citation)
     assert (int(match["lecture"]), int(match["page"])) == (2, 52)
+
+
+# Lecture 08 implementation: cited pages must come from search results.
+def test_cited_pages_retrieved_examples_from_the_problem():
+    searched = ["search_materials"]
+    assert gate.check_answer("Lecture 2 · translated PDF, p. 52", searched, [], 2, {(2, 52)})["cited_pages_retrieved"]
+    assert not gate.check_answer("Lecture 2 · translated PDF, p. 99", searched, [], 2, {(2, 52)})["cited_pages_retrieved"]
+
+
+def test_cited_pages_lists_ranges_and_lectures():
+    assert gate.cited_pages("Lecture 2 · PDF p.51, p.52") == {(2, 51), (2, 52)}
+    assert gate.cited_pages("(Lecture 2, pp. 51–52)") == {(2, 51), (2, 52)}
+    assert gate.cited_pages("Lecture 2 · translated PDF p.5 and 8") == {(2, 5), (2, 8)}
+    assert gate.cited_pages("Lecture 1 · PDF p.3; Lecture 3 · translated PDF p.12") == {(1, 3), (3, 12)}
+    # The linked translation is not a second citation; only the primary page counts.
+    assert gate.cited_pages("Lecture 2 · Japanese source p.52 · corresponding translated PDF p.75") == {(2, 52)}
+    # A long or backwards range is not expanded.
+    assert gate.cited_pages("Lecture 2, p. 5-90") == {(2, 5)}
+    assert gate.cited_pages("No citation here, see p. 52.") == set()
+
+
+def test_one_invented_page_fails_the_rule():
+    searched, retrieved = ["search_materials"], {(2, 51), (2, 52)}
+    assert gate.check_answer("Lecture 2 · PDF p.51, p.52", searched, [], 2, retrieved)["cited_pages_retrieved"]
+    checks = gate.check_answer("Lecture 2 · PDF p.51, p.53", searched, [], 2, retrieved)
+    assert checks["citation"] and not checks["cited_pages_retrieved"]
+    # Right page number but wrong lecture.
+    assert not gate.check_answer("Lecture 3 · PDF p.52", searched, [], 2, retrieved)["cited_pages_retrieved"]
+    assert not gate.check_answer("No citation.", searched, [], 2, retrieved)["cited_pages_retrieved"]
+
+
+def test_rule_uses_the_displayed_translated_page(monkeypatch):
+    # Search returns canonical page 52 shown as translated PDF p.75; citing the internal page 52 must fail.
+    hit = {**HIT, "citation": "Lecture 2 · translated PDF p.75"}
+    monkeypatch.setattr("app.retrieval.search", lambda *args, **kwargs: [hit])
+    good = gate.run_case(agent_module.agent, CASE, fake_model("Freeze the base weights. (Lecture 2 · translated PDF p.75)"))
+    bad = gate.run_case(agent_module.agent, CASE, fake_model("Freeze the base weights. (Lecture 2 · translated PDF p.52)"))
+    assert good["passed"] and good["checks"]["cited_pages_retrieved"]
+    assert not bad["passed"] and not bad["checks"]["cited_pages_retrieved"]
