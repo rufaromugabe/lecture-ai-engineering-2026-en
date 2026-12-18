@@ -1,0 +1,26 @@
+{"id": "q01", "type": "concept", "q": "What are the five stages of AI engineering in Lecture 1?"}
+{"id": "q02", "type": "concept", "q": "In Lecture 2, what does LoRA freeze and what does it train?"}
+{"id": "q03", "type": "procedure", "q": "What git commands do I run to create the lec03 branch for the Lecture 3 exercise?"}
+{"id": "q04", "type": "procedure", "q": "If my main branch is broken, how do I start the Lecture 3 exercise from a clean state?"}
+{"id": "q05", "type": "deadline", "q": "What is the submission deadline for the attendance survey and the homework?"}
+{"id": "q06", "type": "deadline", "q": "Until when can I make a late submission, and is it graded the same as on-time work?"}
+{"id": "q07", "type": "condition", "q": "What are the completion requirements for this course?"}
+{"id": "q08", "type": "condition", "q": "Can I send a direct message to a TA on Slack to ask a question?"}
+{"id": "q09", "type": "deadline", "q": "When are the live lectures held?"}
+{"id": "q10", "type": "deadline", "q": "Until when can I watch the archive videos?"}
+{"id": "q11", "type": "condition", "q": "Is the final assignment done individually or in teams?"}
+{"id": "q12", "type": "deadline", "q": "When does submission for the final assignment open and when is the deadline?"}
+{"id": "q13", "type": "condition", "q": "Can I commit the material index file to my public open-quri fork?"}
+{"id": "q14", "type": "concept", "q": "In Lecture 8, what happens in stage 0 and stage 1 of the quality gate?"}
+{"id": "q15", "type": "procedure", "q": "What command starts the MLflow server in the Lecture 8 exercise?"}
+{"id": "q16", "type": "concept", "q": "What is the difference between a rolling update and a Blue/Green deployment in Lecture 7?"}
+{"id": "q17", "type": "concept", "q": "How did Lecture 3 describe the loop in an agent?"}
+{"id": "q18", "type": "concept", "q": "What is the difference between keyword search and vector search in Lecture 5?"}
+{"id": "q19", "type": "cross", "q": "How do the Lecture 3 and Lecture 5 exercises differ?"}
+{"id": "q20", "type": "cross", "q": "Which three MCP servers were connected in the Lecture 6 exercise, and how was each one started?"}
+{"id": "q21", "type": "unanswerable", "q": "What is the Wi-Fi password at the venue for the in-person session?"}
+{"id": "q22", "type": "concept", "q": "According to Lecture 2, why might a chatbot agree when a student wrongly says LoRA updates all the original weights?"}
+{"id": "q23", "type": "concept", "q": "In Lecture 2, how do SFT, RLHF and automatic scoring differ in what the model learns from?"}
+{"id": "q24", "type": "concept", "q": "What kinds of results can an LLM-as-a-Judge output, according to Lecture 4?"}
+{"id": "q25", "type": "procedure", "q": "In the Lecture 8 exercise, which single line do I delete from the instructions in STEP 2, and what should happen?"}
+{"id": "q26", "type": "unanswerable", "q": "What is the exact score I need on the Lecture 9 quiz to pass the course?"}

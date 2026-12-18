@@ -1,0 +1,49 @@
+diff --git a/apps/demo-api/src/infrastructure/retrieval/sqlite_retriever.py b/apps/demo-api/src/infrastructure/retrieval/sqlite_retriever.py
+index 1daf880..a01ba3b 100644
+--- a/apps/demo-api/src/infrastructure/retrieval/sqlite_retriever.py
++++ b/apps/demo-api/src/infrastructure/retrieval/sqlite_retriever.py
+@@ -239,3 +239,21 @@ class SqliteVectorRetriever:
+             _row_to_block(row, retrieval_source="vector", score=score)
+             for score, row in scored[: self._top_k]
+         ]
++
++
++class HybridKeywordRetriever:
++    """keyword_search returns the keyword hits plus the vector hits for the same query (deduplicated)."""
++
++    def __init__(self, keyword, vector):
++        self._keyword = keyword
++        self._vector = vector
++
++    async def search(self, query, course_slug=None, lecture_slug=None):
++        kw = await self._keyword.search(query, course_slug=course_slug, lecture_slug=lecture_slug)
++        try:
++            vec = await self._vector.search(query, course_slug=course_slug, lecture_slug=lecture_slug)
++        except Exception:
++            logger.exception("hybrid vector search failed")
++            vec = []
++        seen = {b.block_id for b in kw}
++        return list(kw) + [b for b in vec if b.block_id not in seen]
+diff --git a/apps/demo-api/src/main.py b/apps/demo-api/src/main.py
+index b95ff3b..e8e5fa8 100644
+--- a/apps/demo-api/src/main.py
++++ b/apps/demo-api/src/main.py
+@@ -25,6 +25,7 @@ from src.infrastructure.repositories.thread_repository import SqliteThreadReposi
+ from src.infrastructure.retrieval.sqlite_retriever import (
+     SqliteKeywordRetriever,
+     SqliteVectorRetriever,
++    HybridKeywordRetriever,
+ )
+ from src.infrastructure.trace_log import IndexVersion, TraceLog
+ from src.presentation.rest.courses import router as courses_router
+@@ -120,7 +121,9 @@ def create_app(
+         ensure_index_embedding_model(_index_conn, embedder.model)
+         # ツール名・説明は matsuolab/quri の検索ツール（keyword_search_tool / material_search_tool）と同一にする
+         keyword_factory = build_retrieval_tool_factory(
+-            SqliteKeywordRetriever(_index_conn),
++            HybridKeywordRetriever(
++                SqliteKeywordRetriever(_index_conn), SqliteVectorRetriever(_index_conn, embedder)
++            ),
+             tool_name="keyword_search",
+             description=(
+                 "Search course materials by keyword using ILIKE matching.\n\n"
