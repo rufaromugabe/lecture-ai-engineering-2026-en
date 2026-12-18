@@ -9,3 +9,4 @@ model,model gemini-3.1-flash-lite,26,15,3,8,94.6,3.64,3.4,7.6,246505,8658,26,2,g
 model2,"same, repeat",26,13,5,8,221.1,8.5,3.8,126.6,253434,74761,27,3,gemini-3.1-flash-lite,761a034bdf7d
 lang,prompt: stronger language rule,26,17,7,2,82.2,3.16,2.8,6.6,428538,7229,42,1,gemini-3.5-flash-lite,f2a1246d8fbb
 step3,exercise STEP 3 sentence (4 questions),4,3,1,0,11.9,2.98,2.45,5.0,60937,1190,7,0,gemini-3.5-flash-lite,cd63ffab8891
+langend,prompt: language rule repeated after the Japanese scope line,26,16,6,4,79.8,3.07,3.0,5.0,444483,7299,45,0,gemini-3.5-flash-lite,048fd48535b4
